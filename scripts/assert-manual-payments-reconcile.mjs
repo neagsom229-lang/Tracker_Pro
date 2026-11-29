@@ -66,7 +66,16 @@ function makePool(config) {
 }
 
 async function superuserPool() {
-  const candidates = [...new Set([connStr ? new URL(connStr).username : env.PGUSER, 'postgres'])].filter(Boolean);
+  // Supabase's Postgres image deliberately demotes `postgres` to NOSUPERUSER
+  // (see supabase/postgres: migrations/.../10000000000000_demote-postgres.sql).
+  // The actual bootstrap SUPERUSER in a local stack is `supabase_admin` — it is
+  // reachable from 127.0.0.1 (pg_hba trusts loopback) using the same password
+  // as `postgres`. Keep `postgres` as a candidate for plain Postgres CI services.
+  const candidates = [...new Set([
+    connStr ? new URL(connStr).username : env.PGUSER,
+    'supabase_admin',
+    'postgres',
+  ])].filter(Boolean);
   const tried = [];
   for (const user of candidates) {
     const pool = makePool(configFor(user));
